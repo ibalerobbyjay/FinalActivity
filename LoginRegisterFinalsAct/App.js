@@ -3,7 +3,11 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import LoginScreen from './LoginScreen';
 import RegisterScreen from './RegisterScreen';
-import WelcomeScreen from './WelcomeScreen';
+import ProfileScreen from './ProfileScreen';
+import EditProfileScreen from './EditProfileScreen';
+import CommentsScreen from './CommentsScreen';
+import MessengerScreen from './MessengerScreen'; 
+
 
 const Stack = createNativeStackNavigator();
 
@@ -14,28 +18,31 @@ export default function App() {
         <Stack.Screen 
           name="Login" 
           component={LoginScreen}
-          options={{ 
-            title: 'Login',
-            headerShown: false 
-          }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen 
           name="Register" 
           component={RegisterScreen}
-          options={{ 
-            title: 'Register',
-            headerShown: false 
-          }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen 
-          name="Welcome" 
-          component={WelcomeScreen}
-          options={{ 
-            title: 'Welcome',
-            headerShown: false,
-            gestureEnabled: false // Prevent going back to login with swipe
-          }}
+          name="Profile" 
+          component={ProfileScreen}
+          options={{ headerShown: false }}
         />
+        <Stack.Screen 
+          name="EditProfile" 
+          component={EditProfileScreen}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="Comments" 
+          component={CommentsScreen}
+          options={{ headerShown: false }}
+        />
+        
+        <Stack.Screen name="Messenger" component={MessengerScreen} options={{ headerShown: false }} />
+            
       </Stack.Navigator>
     </NavigationContainer>
   );

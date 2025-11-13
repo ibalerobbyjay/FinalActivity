@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { initDatabase, loginUser, getAllUsers } from './db';
+import { initDatabase, loginUser } from './db';
 
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
@@ -14,17 +14,10 @@ const LoginScreen = ({ navigation }) => {
 
   const initializeDatabase = async () => {
     try {
-      console.log('🔄 Initializing database...');
       await initDatabase();
       setDbReady(true);
-      console.log('✅ Database ready!');
-      
-      // Debug: Check if there are any users
-      const users = await getAllUsers();
-      console.log('📊 Current users in database:', users);
     } catch (error) {
-      console.log('❌ Database initialization failed:', error);
-      Alert.alert('Database Error', `Failed to initialize database: ${error.message}`);
+      Alert.alert('Database Error', 'Failed to initialize database.');
     }
   };
 
@@ -42,11 +35,7 @@ const LoginScreen = ({ navigation }) => {
     setLoading(true);
     try {
       const user = await loginUser(email, password);
-      
-      // Navigate to Welcome screen instead of showing alert
-      navigation.navigate('Welcome', { user });
-      
-      // Clear fields after successful login
+      navigation.navigate('Profile', { user });
       setEmail('');
       setPassword('');
     } catch (error) {
@@ -62,7 +51,7 @@ const LoginScreen = ({ navigation }) => {
       
       <View style={styles.statusContainer}>
         <Text style={[styles.statusText, dbReady ? styles.statusReady : styles.statusLoading]}>
-          {dbReady ? '✅ Database Ready' : '🔄 Initializing Database...'}
+          {dbReady ? 'Database Ready' : 'Initializing Database...'}
         </Text>
       </View>
 
@@ -111,7 +100,6 @@ const LoginScreen = ({ navigation }) => {
   );
 };
 
-// ... keep your existing styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,
