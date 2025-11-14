@@ -8,10 +8,10 @@ import {
   ScrollView,
   TextInput,
   Alert,
-  FlatList
+  FlatList,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { getUserPosts, createPost, updateUserProfile } from './db';
+import { getUserPosts, createPost, deletePost } from './db';
 
 const ProfileScreen = ({ route, navigation }) => {
   const { user } = route.params;
@@ -19,10 +19,18 @@ const ProfileScreen = ({ route, navigation }) => {
   const [showAddPost, setShowAddPost] = useState(false);
   const [newPostContent, setNewPostContent] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [currentUser, setCurrentUser] = useState(user); // Add this state
+  const [currentUser, setCurrentUser] = useState(user);
 
-  // Load user's posts
+  useEffect(() => {
+    loadPosts();
+  }, []);
+
+  useEffect(() => {
+    if (route.params?.updatedUser) {
+      setCurrentUser(route.params.updatedUser);
+    }
+  }, [route.params?.updatedUser]);
+
   const loadPosts = async () => {
     try {
       const userPosts = await getUserPosts(user.id);
@@ -32,18 +40,6 @@ const ProfileScreen = ({ route, navigation }) => {
     }
   };
 
-  useEffect(() => {
-    loadPosts();
-  }, []);
-
-  // Update user data when returning from EditProfile
-  useEffect(() => {
-    if (route.params?.updatedUser) {
-      setCurrentUser(route.params.updatedUser);
-    }
-  }, [route.params?.updatedUser]);
-
-  // Add a new post with image
   const handleAddPost = async () => {
     if (!newPostContent.trim()) {
       Alert.alert('Error', 'Please enter some content for your post');
@@ -55,54 +51,39 @@ const ProfileScreen = ({ route, navigation }) => {
       setNewPostContent('');
       setSelectedImage(null);
       setShowAddPost(false);
-      await loadPosts(); // Reload posts
+      await loadPosts();
       Alert.alert('Success', 'Post created successfully!');
     } catch (error) {
       Alert.alert('Error', 'Failed to create post');
     }
   };
 
-  // Format date
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const handleDeletePost = (postId) => {
+    Alert.alert(
+      'Delete Post',
+      'Are you sure you want to delete this post?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deletePost(postId);
+              await loadPosts();
+              Alert.alert('Success', 'Post deleted successfully!');
+            } catch (error) {
+              Alert.alert('Error', 'Failed to delete post');
+            }
+          },
+        },
+      ]
+    );
   };
 
-  // Render each post item
-  const renderPostItem = ({ item }) => (
-    <View style={styles.postCard}>
-      <View style={styles.postHeader}>
-        <Image
-          source={currentUser.profile_picture ? { uri: currentUser.profile_picture } : { uri: 'https://via.placeholder.com/120x120/007AFF/FFFFFF?text=Profile' }}
-          style={styles.postProfilePic}
-        />
-        <View>
-          <Text style={styles.postUserName}>{currentUser.name}</Text>
-          <Text style={styles.postDate}>{formatDate(item.created_at)}</Text>
-        </View>
-      </View>
-      <Text style={styles.postContent}>{item.content}</Text>
-      {item.image && (
-        <Image source={{ uri: item.image }} style={styles.postImage} />
-      )}
-      <View style={styles.postActions}>
-        <TouchableOpacity style={styles.postAction}>
-          <Text style={styles.postActionText}>Like</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={styles.postAction}
-          onPress={() => navigation.navigate('Comments', { post: item, user: currentUser })}
-        >
-          <Text style={styles.postActionText}>Comment</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.postAction}>
-          <Text style={styles.postActionText}>Share</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  // Pick image for post
   const pickImageForPost = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -122,12 +103,84 @@ const ProfileScreen = ({ route, navigation }) => {
     }
   };
 
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffTime = Math.abs(now - date);
+    const diffMinutes = Math.floor(diffTime / (1000 * 60));
+    const diffHours = Math.floor(diffTime / (1000 * 60 * 60));
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffMinutes < 1) return 'Now';
+    if (diffMinutes < 60) return `${diffMinutes}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
+  };
+
+  const renderPostItem = ({ item }) => (
+    <View style={styles.postCard}>
+      <View style={styles.postHeader}>
+        <View style={styles.postHeaderLeft}>
+          <Image
+            source={
+              currentUser.profile_picture
+                ? { uri: currentUser.profile_picture }
+                : {
+                    uri: 'https://via.placeholder.com/120x120/34C759/FFFFFF?text=User',
+                  }
+            }
+            style={styles.postProfilePic}
+          />
+          <View style={styles.postUserInfo}>
+            <Text style={styles.postUserName}>{currentUser.name}</Text>
+            <Text style={styles.postDate}>{formatDate(item.created_at)}</Text>
+          </View>
+        </View>
+        
+        {/* Delete Button */}
+        <TouchableOpacity 
+          style={styles.deleteButton}
+          onPress={() => handleDeletePost(item.id)}
+        >
+          <Text style={styles.deleteButtonText}>⋯</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.postContent}>{item.content}</Text>
+      
+      {item.image && (
+        <View style={styles.postImageContainer}>
+          <Image source={{ uri: item.image }} style={styles.postImage} />
+        </View>
+      )}
+
+      <View style={styles.postActions}>
+        <TouchableOpacity style={styles.postAction}>
+          <Text style={styles.postActionText}>Like</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.postAction}
+          onPress={() =>
+            navigation.navigate('Comments', { post: item, user: currentUser })
+          }
+        >
+          <Text style={styles.postActionText}>Comment</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.postAction}>
+          <Text style={styles.postActionText}>Share</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
-      {/* Header with Messenger Icon */}
+      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Profile</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.messengerButton}
           onPress={() => navigation.navigate('Messenger', { user: currentUser })}
         >
@@ -136,21 +189,29 @@ const ProfileScreen = ({ route, navigation }) => {
       </View>
 
       <ScrollView style={styles.scrollView}>
-        {/* Cover Photo */}
+        {/* Cover */}
         <View style={styles.coverPhotoContainer}>
           <Image
-            source={currentUser.cover_photo ? { uri: currentUser.cover_photo } : { uri: 'https://via.placeholder.com/400x200/1877f2/FFFFFF?text=Cover+Photo' }}
+            source={
+              currentUser.cover_photo
+                ? { uri: currentUser.cover_photo }
+                : {
+                    uri: 'https://via.placeholder.com/400x200/2C2C2E/666666?text=Cover+Photo',
+                  }
+            }
             style={styles.coverPhoto}
           />
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.editCoverButton}
-            onPress={() => navigation.navigate('EditProfile', { 
-              user: currentUser, 
-              onProfileUpdate: (updatedUser) => {
-                setCurrentUser(updatedUser);
-                loadPosts();
-              }
-            })}
+            onPress={() =>
+              navigation.navigate('EditProfile', {
+                user: currentUser,
+                onProfileUpdate: (updatedUser) => {
+                  setCurrentUser(updatedUser);
+                  loadPosts();
+                },
+              })
+            }
           >
             <Text style={styles.editCoverText}>Edit Cover</Text>
           </TouchableOpacity>
@@ -159,14 +220,23 @@ const ProfileScreen = ({ route, navigation }) => {
         {/* Profile Info */}
         <View style={styles.profileInfo}>
           <Image
-            source={currentUser.profile_picture ? { uri: currentUser.profile_picture } : { uri: 'https://via.placeholder.com/120x120/007AFF/FFFFFF?text=Profile' }}
+            source={
+              currentUser.profile_picture
+                ? { uri: currentUser.profile_picture }
+                : {
+                    uri: 'https://via.placeholder.com/120x120/34C759/FFFFFF?text=User',
+                  }
+            }
             style={styles.profilePicture}
           />
           <Text style={styles.userName}>{currentUser.name}</Text>
           <Text style={styles.userEmail}>{currentUser.email}</Text>
           {currentUser.bio && <Text style={styles.userBio}>{currentUser.bio}</Text>}
-          {currentUser.location && <Text style={styles.userLocation}>📍 {currentUser.location}</Text>}
-          
+          {currentUser.location && (
+            <Text style={styles.userLocation}>📍 {currentUser.location}</Text>
+          )}
+
+          {/* Stats */}
           <View style={styles.profileStats}>
             <View style={styles.statItem}>
               <Text style={styles.statNumber}>{posts.length}</Text>
@@ -178,47 +248,50 @@ const ProfileScreen = ({ route, navigation }) => {
             </View>
           </View>
 
-          {/* Action Buttons */}
+          {/* Buttons */}
           <View style={styles.actionButtons}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.addPostButton}
               onPress={() => setShowAddPost(true)}
             >
               <Text style={styles.addPostButtonText}>+ Add Post</Text>
             </TouchableOpacity>
-            
-            <TouchableOpacity 
+
+            <TouchableOpacity
               style={styles.editProfileButton}
-              onPress={() => navigation.navigate('EditProfile', { 
-                user: currentUser, 
-                onProfileUpdate: (updatedUser) => {
-                  setCurrentUser(updatedUser);
-                  loadPosts();
-                }
-              })}
+              onPress={() =>
+                navigation.navigate('EditProfile', {
+                  user: currentUser,
+                  onProfileUpdate: (updatedUser) => {
+                    setCurrentUser(updatedUser);
+                    loadPosts();
+                  },
+                })
+              }
             >
               <Text style={styles.editProfileButtonText}>Edit Profile</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Add Post Input */}
+        {/* Add Post */}
         {showAddPost && (
           <View style={styles.addPostContainer}>
             <TextInput
               style={styles.postInput}
               placeholder="What's on your mind?"
+              placeholderTextColor="#666"
               value={newPostContent}
               onChangeText={setNewPostContent}
               multiline
               numberOfLines={4}
+              textAlignVertical="top"
             />
-            
-            {/* Selected Image Preview */}
+
             {selectedImage && (
               <View style={styles.imagePreviewContainer}>
                 <Image source={{ uri: selectedImage }} style={styles.imagePreview} />
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={styles.removeImageButton}
                   onPress={() => setSelectedImage(null)}
                 >
@@ -226,31 +299,37 @@ const ProfileScreen = ({ route, navigation }) => {
                 </TouchableOpacity>
               </View>
             )}
-            
-            {/* Add Image Button */}
-            <TouchableOpacity 
+
+            <TouchableOpacity
               style={styles.addImageButton}
               onPress={pickImageForPost}
             >
               <Text style={styles.addImageText}>📷 Add Image</Text>
             </TouchableOpacity>
-            
-            <View style={styles.postActions}>
-              <TouchableOpacity style={styles.cancelButton} onPress={() => {
-                setShowAddPost(false);
-                setSelectedImage(null);
-                setNewPostContent('');
-              }}>
+
+            <View style={styles.postActionsContainer}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => {
+                  setShowAddPost(false);
+                  setSelectedImage(null);
+                  setNewPostContent('');
+                }}
+              >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.submitButton} onPress={handleAddPost}>
+              <TouchableOpacity 
+                style={[styles.submitButton, !newPostContent.trim() && styles.submitButtonDisabled]} 
+                onPress={handleAddPost}
+                disabled={!newPostContent.trim()}
+              >
                 <Text style={styles.submitButtonText}>Post</Text>
               </TouchableOpacity>
             </View>
           </View>
         )}
 
-        {/* Posts Feed */}
+        {/* Posts */}
         <View style={styles.postsSection}>
           <Text style={styles.postsTitle}>Your Posts</Text>
           {posts.length === 0 ? (
@@ -261,7 +340,7 @@ const ProfileScreen = ({ route, navigation }) => {
             <FlatList
               data={posts}
               renderItem={renderPostItem}
-              keyExtractor={item => item.id.toString()}
+              keyExtractor={(item) => item.id.toString()}
               scrollEnabled={false}
             />
           )}
@@ -272,151 +351,147 @@ const ProfileScreen = ({ route, navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f0f2f5',
-  },
+  container: { flex: 1, backgroundColor: '#121212' },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 15,
-    backgroundColor: 'white',
+    paddingTop: 50,
+    backgroundColor: '#1E1E1E',
     borderBottomWidth: 1,
-    borderBottomColor: '#ddd',
+    borderBottomColor: '#2C2C2E',
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-  },
+  headerTitle: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
   messengerButton: {
-    padding: 8,
+    padding: 5,
   },
-  messengerIcon: {
-    fontSize: 24,
-  },
+  messengerIcon: { fontSize: 24, color: '#34C759' },
   scrollView: {
     flex: 1,
   },
-  coverPhotoContainer: {
-    position: 'relative',
-    height: 200,
+  coverPhotoContainer: { 
+    position: 'relative', 
+    height: 200 
   },
-  coverPhoto: {
-    width: '100%',
+  coverPhoto: { 
+    width: '100%', 
     height: '100%',
-    backgroundColor: '#ddd',
+    backgroundColor: '#2C2C2E'
   },
   editCoverButton: {
     position: 'absolute',
     bottom: 10,
     right: 10,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    padding: 8,
-    borderRadius: 5,
+    backgroundColor: 'rgba(44, 44, 46, 0.8)',
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#34C759',
   },
-  editCoverText: {
-    color: 'white',
+  editCoverText: { 
+    color: '#34C759', 
     fontSize: 12,
+    fontWeight: 'bold'
   },
-  profileInfo: {
-    backgroundColor: 'white',
+  profileInfo: { 
+    alignItems: 'center', 
+    backgroundColor: '#1E1E1E', 
     padding: 20,
-    alignItems: 'center',
+    paddingTop: 0,
   },
   profilePicture: {
     width: 120,
     height: 120,
     borderRadius: 60,
-    borderWidth: 4,
-    borderColor: 'white',
     marginTop: -60,
-    backgroundColor: '#ddd',
+    borderWidth: 4,
+    borderColor: '#1E1E1E',
+    backgroundColor: '#2C2C2E',
   },
-  userName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginTop: 10,
-    color: '#333',
+  userName: { 
+    color: '#fff', 
+    fontSize: 24, 
+    fontWeight: 'bold', 
+    marginTop: 10 
   },
-  userEmail: {
-    fontSize: 16,
-    color: '#666',
-    marginTop: 5,
+  userEmail: { 
+    color: '#aaa', 
+    marginTop: 5 
   },
-  userBio: {
-    fontSize: 16,
-    color: '#333',
-    marginTop: 10,
-    textAlign: 'center',
-  },
-  userLocation: {
+  userBio: { 
+    color: '#ccc', 
+    textAlign: 'center', 
+    marginTop: 8,
     fontSize: 14,
-    color: '#666',
-    marginTop: 5,
+    lineHeight: 20,
   },
-  profileStats: {
-    flexDirection: 'row',
-    marginTop: 20,
-    marginBottom: 20,
+  userLocation: { 
+    color: '#999', 
+    marginTop: 5 
   },
-  statItem: {
-    alignItems: 'center',
-    marginHorizontal: 20,
+  profileStats: { 
+    flexDirection: 'row', 
+    marginTop: 15, 
+    marginBottom: 15 
   },
-  statNumber: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
+  statItem: { 
+    alignItems: 'center', 
+    marginHorizontal: 20 
   },
-  statLabel: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 5,
+  statNumber: { 
+    color: '#fff', 
+    fontWeight: 'bold', 
+    fontSize: 18 
   },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: 10,
+  statLabel: { 
+    color: '#aaa', 
+    fontSize: 13 
+  },
+  actionButtons: { 
+    flexDirection: 'row', 
+    gap: 10 
   },
   addPostButton: {
-    backgroundColor: '#1877f2',
+    backgroundColor: '#34C759',
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 6,
+    borderRadius: 20,
   },
-  addPostButtonText: {
-    color: 'white',
+  addPostButtonText: { 
+    color: '#121212', 
     fontWeight: 'bold',
+    fontSize: 14,
   },
   editProfileButton: {
-    backgroundColor: '#e4e6eb',
+    backgroundColor: '#2C2C2E',
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#34C759',
   },
-  editProfileButtonText: {
-    color: '#333',
+  editProfileButtonText: { 
+    color: '#34C759', 
     fontWeight: 'bold',
+    fontSize: 14,
   },
   addPostContainer: {
-    backgroundColor: 'white',
+    backgroundColor: '#1E1E1E',
     margin: 10,
     padding: 15,
-    borderRadius: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#2C2C2E',
   },
   postInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
+    backgroundColor: '#2C2C2E',
+    color: '#fff',
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
-    minHeight: 100,
+    minHeight: 80,
     textAlignVertical: 'top',
   },
   imagePreviewContainer: {
@@ -440,122 +515,152 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   removeImageText: {
-    color: 'white',
+    color: '#fff',
     fontWeight: 'bold',
     fontSize: 16,
   },
-  postActions: {
+  addImageButton: {
+    backgroundColor: '#2C2C2E',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginVertical: 5,
+    borderWidth: 1,
+    borderColor: '#34C759',
+  },
+  addImageText: { 
+    color: '#34C759', 
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  postActionsContainer: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    marginTop: 10,
     gap: 10,
+    marginTop: 10,
   },
   cancelButton: {
+    backgroundColor: '#2C2C2E',
     paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 6,
-    backgroundColor: '#e4e6eb',
+    paddingVertical: 10,
+    borderRadius: 20,
   },
-  cancelButtonText: {
-    color: '#333',
-    fontWeight: 'bold',
+  cancelButtonText: { 
+    color: '#ccc', 
+    fontWeight: 'bold' 
   },
   submitButton: {
+    backgroundColor: '#34C759',
     paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 6,
-    backgroundColor: '#1877f2',
+    paddingVertical: 10,
+    borderRadius: 20,
   },
-  submitButtonText: {
-    color: 'white',
-    fontWeight: 'bold',
+  submitButtonDisabled: {
+    backgroundColor: '#2C2C2E',
   },
-  postsSection: {
-    backgroundColor: 'white',
-    marginTop: 10,
+  submitButtonText: { 
+    color: '#121212', 
+    fontWeight: 'bold' 
+  },
+  postsSection: { 
+    backgroundColor: '#1E1E1E', 
+    marginTop: 10, 
     padding: 15,
+    flex: 1,
   },
-  postsTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 15,
-    color: '#333',
+  postsTitle: { 
+    color: '#fff', 
+    fontSize: 18, 
+    fontWeight: 'bold', 
+    marginBottom: 15 
   },
   noPosts: {
     alignItems: 'center',
-    padding: 40,
+    paddingVertical: 40,
   },
-  noPostsText: {
-    color: '#666',
+  noPostsText: { 
+    color: '#666', 
+    textAlign: 'center',
     fontSize: 16,
   },
   postCard: {
-    backgroundColor: 'white',
-    marginBottom: 10,
+    backgroundColor: '#2C2C2E',
+    marginBottom: 15,
     padding: 15,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#333',
   },
   postHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
-  postProfilePic: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginRight: 10,
-    backgroundColor: '#ddd',
+  postHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
-  postUserName: {
+  postUserInfo: {
+    flex: 1,
+  },
+  postProfilePic: { 
+    width: 40, 
+    height: 40, 
+    borderRadius: 20, 
+    marginRight: 12,
+    backgroundColor: '#1E1E1E',
+  },
+  postUserName: { 
+    color: '#fff', 
     fontWeight: 'bold',
     fontSize: 16,
   },
-  postDate: {
-    color: '#666',
+  postDate: { 
+    color: '#888', 
     fontSize: 12,
+    marginTop: 2,
   },
-  postContent: {
-    fontSize: 16,
+  deleteButton: {
+    padding: 5,
+  },
+  deleteButtonText: {
+    color: '#888',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  postContent: { 
+    color: '#fff', 
+    marginBottom: 12,
+    fontSize: 15,
     lineHeight: 20,
-    marginBottom: 10,
   },
-  postImage: {
-    width: '100%',
-    height: 200,
+  postImageContainer: {
+    marginBottom: 12,
+  },
+  postImage: { 
+    width: '100%', 
+    height: 200, 
     borderRadius: 8,
-    marginBottom: 10,
+    backgroundColor: '#1E1E1E',
   },
   postActions: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#ddd',
-    paddingTop: 10,
+    borderTopColor: '#333',
+    paddingTop: 12,
+    marginTop: 8,
   },
-  postAction: {
-    flex: 1,
-    alignItems: 'center',
-    padding: 8,
+  postAction: { 
+    flex: 1, 
+    alignItems: 'center' 
   },
-  postActionText: {
-    color: '#666',
-    fontWeight: 'bold',
-  },
-  addImageButton: {
-    backgroundColor: '#e4e6eb',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 10,
-    marginBottom: 10,
-  },
-  addImageText: {
-    color: '#333',
+  postActionText: { 
+    color: '#34C759', 
     fontWeight: 'bold',
     fontSize: 14,
-  },  
+  },
 });
 
 export default ProfileScreen;

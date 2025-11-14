@@ -117,50 +117,51 @@ const EditProfileScreen = ({ route, navigation }) => {
   };
 
   const handleSaveProfile = async () => {
-  if (!name.trim()) {
-    Alert.alert('Error', 'Please enter your name');
-    return;
-  }
+    if (!name.trim()) {
+      Alert.alert('Error', 'Please enter your name');
+      return;
+    }
 
-  setLoading(true);
-  try {
-    await updateUserProfile(user.id, {
-      name: name.trim(),
-      email: email.trim(),
-      bio: bio.trim(),
-      location: location.trim(),
-      profile_picture: profilePicture,
-      cover_photo: coverPhoto
-    });
+    setLoading(true);
+    try {
+      await updateUserProfile(user.id, {
+        name: name.trim(),
+        email: email.trim(),
+        bio: bio.trim(),
+        location: location.trim(),
+        profile_picture: profilePicture,
+        cover_photo: coverPhoto
+      });
 
-    // Create updated user object
-    const updatedUser = {
-      ...user,
-      name: name.trim(),
-      email: email.trim(),
-      bio: bio.trim(),
-      location: location.trim(),
-      profile_picture: profilePicture,
-      cover_photo: coverPhoto
-    };
+      // Create updated user object
+      const updatedUser = {
+        ...user,
+        name: name.trim(),
+        email: email.trim(),
+        bio: bio.trim(),
+        location: location.trim(),
+        profile_picture: profilePicture,
+        cover_photo: coverPhoto
+      };
 
-    Alert.alert('Success', 'Profile updated successfully!', [
-      {
-        text: 'OK',
-        onPress: () => {
-          if (onProfileUpdate) {
-            onProfileUpdate(updatedUser); // Pass the updated user back
+      Alert.alert('Success', 'Profile updated successfully!', [
+        {
+          text: 'OK',
+          onPress: () => {
+            if (onProfileUpdate) {
+              onProfileUpdate(updatedUser); // Pass the updated user back
+            }
+            navigation.goBack();
           }
-          navigation.goBack();
         }
-      }
-    ]);
-  } catch (error) {
-    Alert.alert('Error', 'Failed to update profile');
-  } finally {
-    setLoading(false);
-  }
-};
+      ]);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to update profile');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -169,7 +170,9 @@ const EditProfileScreen = ({ route, navigation }) => {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit Profile</Text>
         <TouchableOpacity onPress={handleSaveProfile} disabled={loading}>
-          <Text style={styles.saveButton}>Save</Text>
+          <Text style={[styles.saveButton, loading && styles.saveButtonDisabled]}>
+            {loading ? '...' : 'Save'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -177,7 +180,7 @@ const EditProfileScreen = ({ route, navigation }) => {
         {/* Cover Photo */}
         <View style={styles.coverPhotoContainer}>
           <Image
-            source={{ uri: coverPhoto || 'https://via.placeholder.com/400x200/1877f2/FFFFFF?text=Cover+Photo' }}
+            source={{ uri: coverPhoto || 'https://via.placeholder.com/400x200/2C2C2E/666666?text=Cover+Photo' }}
             style={styles.coverPhoto}
           />
           <TouchableOpacity style={styles.changeCoverButton} onPress={changeCoverPhoto}>
@@ -188,7 +191,7 @@ const EditProfileScreen = ({ route, navigation }) => {
         {/* Profile Picture */}
         <View style={styles.profilePictureContainer}>
           <Image
-            source={{ uri: profilePicture || 'https://via.placeholder.com/120x120/007AFF/FFFFFF?text=Profile' }}
+            source={{ uri: profilePicture || 'https://via.placeholder.com/120x120/34C759/FFFFFF?text=Profile' }}
             style={styles.profilePicture}
           />
           <TouchableOpacity style={styles.changeProfileButton} onPress={changeProfilePicture}>
@@ -205,6 +208,7 @@ const EditProfileScreen = ({ route, navigation }) => {
               value={name}
               onChangeText={setName}
               placeholder="Enter your name"
+              placeholderTextColor="#666"
             />
           </View>
 
@@ -215,6 +219,7 @@ const EditProfileScreen = ({ route, navigation }) => {
               value={email}
               onChangeText={setEmail}
               placeholder="Enter your email"
+              placeholderTextColor="#666"
               keyboardType="email-address"
               autoCapitalize="none"
             />
@@ -227,6 +232,7 @@ const EditProfileScreen = ({ route, navigation }) => {
               value={bio}
               onChangeText={setBio}
               placeholder="Tell something about yourself"
+              placeholderTextColor="#666"
               multiline
               numberOfLines={3}
               textAlignVertical="top"
@@ -240,6 +246,7 @@ const EditProfileScreen = ({ route, navigation }) => {
               value={location}
               onChangeText={setLocation}
               placeholder="Where do you live?"
+              placeholderTextColor="#666"
             />
           </View>
 
@@ -249,7 +256,7 @@ const EditProfileScreen = ({ route, navigation }) => {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="white" />
+              <ActivityIndicator color="#121212" />
             ) : (
               <Text style={styles.saveButtonLargeText}>Save Changes</Text>
             )}
@@ -263,30 +270,35 @@ const EditProfileScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f0f2f5',
+    backgroundColor: '#121212',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 15,
-    backgroundColor: 'white',
+    paddingTop: 50,
+    backgroundColor: '#1E1E1E',
     borderBottomWidth: 1,
-    borderBottomColor: '#ddd',
+    borderBottomColor: '#2C2C2E',
   },
   cancelButton: {
-    color: '#1877f2',
+    color: '#34C759',
     fontSize: 16,
+    fontWeight: '500',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#FFFFFF',
   },
   saveButton: {
-    color: '#1877f2',
+    color: '#34C759',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  saveButtonDisabled: {
+    color: '#666',
   },
   scrollView: {
     flex: 1,
@@ -298,15 +310,18 @@ const styles = StyleSheet.create({
   coverPhoto: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#ddd',
+    backgroundColor: '#2C2C2E',
   },
   changeCoverButton: {
     position: 'absolute',
     bottom: 10,
     right: 10,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    padding: 10,
-    borderRadius: 5,
+    backgroundColor: 'rgba(44, 44, 46, 0.9)',
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#34C759',
   },
   profilePictureContainer: {
     alignItems: 'center',
@@ -318,26 +333,28 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 60,
     borderWidth: 4,
-    borderColor: 'white',
-    backgroundColor: '#ddd',
+    borderColor: '#1E1E1E',
+    backgroundColor: '#2C2C2E',
   },
   changeProfileButton: {
     marginTop: 10,
-    backgroundColor: '#1877f2',
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderRadius: 5,
+    backgroundColor: '#34C759',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
   },
   changeButtonText: {
-    color: 'white',
+    color: '#121212',
     fontSize: 14,
     fontWeight: 'bold',
   },
   form: {
-    backgroundColor: 'white',
+    backgroundColor: '#1E1E1E',
     margin: 10,
     padding: 20,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#2C2C2E',
   },
   inputGroup: {
     marginBottom: 20,
@@ -346,32 +363,33 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     marginBottom: 8,
-    color: '#333',
+    color: '#FFFFFF',
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#2C2C2E',
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
-    backgroundColor: 'white',
+    backgroundColor: '#2C2C2E',
+    color: '#FFFFFF',
   },
   textArea: {
     minHeight: 80,
     textAlignVertical: 'top',
   },
   saveButtonLarge: {
-    backgroundColor: '#1877f2',
+    backgroundColor: '#34C759',
     padding: 15,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 10,
   },
   buttonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: '#2C2C2E',
   },
   saveButtonLargeText: {
-    color: 'white',
+    color: '#121212',
     fontSize: 16,
     fontWeight: 'bold',
   },

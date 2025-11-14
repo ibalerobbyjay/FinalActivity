@@ -1,5 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { initDatabase, loginUser } from './db';
 
 const LoginScreen = ({ navigation }) => {
@@ -48,47 +56,54 @@ const LoginScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Login</Text>
-      
+
       <View style={styles.statusContainer}>
-        <Text style={[styles.statusText, dbReady ? styles.statusReady : styles.statusLoading]}>
-          {dbReady ? 'Database Ready' : 'Initializing Database...'}
+        <Text
+          style={[
+            styles.statusText,
+            dbReady ? styles.statusReady : styles.statusLoading,
+          ]}
+        >
+          {dbReady ? '  ' : 'Initializing Database...'}
         </Text>
       </View>
 
       <TextInput
         style={styles.input}
         placeholder="Email"
+        placeholderTextColor="#aaa"
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
         editable={dbReady && !loading}
       />
-      
+
       <TextInput
         style={styles.input}
         placeholder="Password"
+        placeholderTextColor="#aaa"
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         editable={dbReady && !loading}
       />
-      
-      <TouchableOpacity 
-        style={[styles.button, (!dbReady || loading) && styles.buttonDisabled]} 
+
+      <TouchableOpacity
+        style={[styles.button, (!dbReady || loading) && styles.buttonDisabled]}
         onPress={handleLogin}
         disabled={!dbReady || loading}
       >
         {loading ? (
-          <ActivityIndicator color="white" />
+          <ActivityIndicator color="#fff" />
         ) : (
           <Text style={styles.buttonText}>
             {dbReady ? 'Login' : 'Initializing...'}
           </Text>
         )}
       </TouchableOpacity>
-      
-      <TouchableOpacity 
+
+      <TouchableOpacity
         onPress={() => navigation.navigate('Register')}
         disabled={!dbReady}
       >
@@ -105,14 +120,14 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 20,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: '#121212', // dark background
   },
   title: {
     fontSize: 32,
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 20,
-    color: '#333',
+    color: '#fff', // white text
   },
   statusContainer: {
     alignItems: 'center',
@@ -123,43 +138,44 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   statusReady: {
-    color: 'green',
+    color: '#4CAF50', // green
   },
   statusLoading: {
-    color: 'orange',
+    color: '#FFC107', // yellow-orange
   },
   input: {
-    backgroundColor: 'white',
+    backgroundColor: '#1E1E1E', // dark input field
+    color: '#fff', // white text
     padding: 15,
     borderRadius: 10,
     marginBottom: 15,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#333',
     fontSize: 16,
   },
   button: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#0A84FF', // iOS blue
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
     marginTop: 10,
   },
   buttonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: '#444',
   },
   buttonText: {
-    color: 'white',
+    color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
   },
   link: {
-    color: '#007AFF',
+    color: '#0A84FF',
     textAlign: 'center',
     marginTop: 20,
     fontSize: 16,
   },
   linkDisabled: {
-    color: '#ccc',
+    color: '#666',
   },
 });
 

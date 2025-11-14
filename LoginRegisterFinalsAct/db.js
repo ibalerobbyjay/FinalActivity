@@ -1,3 +1,4 @@
+
 import * as SQLite from 'expo-sqlite';
 
 const db = SQLite.openDatabaseAsync('social_app.db');
@@ -344,4 +345,7 @@ export const getAllUsers = async (excludeUserId) => {
     console.log('Get all users error:', error);
     return [];
   }
+
+
+
 };

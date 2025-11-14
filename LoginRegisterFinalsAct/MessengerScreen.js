@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -22,18 +22,16 @@ const MessengerScreen = ({ route, navigation }) => {
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const flatListRef = useRef(null);
 
-  // Load all registered users for conversations list
   const loadConversations = async () => {
     try {
       const users = await getAllUsers(user.id);
-      
-      // For each user, get the last message to display in conversation list
       const conversationsWithLastMessage = await Promise.all(
         users.map(async (otherUser) => {
           const userMessages = await getMessages(user.id, otherUser.id);
           const lastMessage = userMessages[userMessages.length - 1];
-          
           return {
             ...otherUser,
             lastMessage: lastMessage ? lastMessage.content : "Start a conversation",
@@ -42,58 +40,69 @@ const MessengerScreen = ({ route, navigation }) => {
           };
         })
       );
-      
       setConversations(conversationsWithLastMessage);
     } catch (error) {
       console.log('Error loading conversations:', error);
+      Alert.alert('Error', 'Failed to load conversations');
     }
   };
 
-  // Check if there are unread messages (simplified - you can enhance this)
   const hasUnreadMessages = (messages, currentUserId) => {
     if (messages.length === 0) return false;
     const lastMessage = messages[messages.length - 1];
-    return lastMessage.sender_id !== currentUserId;
+    return lastMessage.sender_id !== currentUserId && !lastMessage.read;
   };
 
-  // Format time for conversation list
   const formatMessageTime = (dateString) => {
     const date = new Date(dateString);
     const now = new Date();
     const diffTime = Math.abs(now - date);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const diffMinutes = Math.floor(diffTime / (1000 * 60));
+    const diffHours = Math.floor(diffTime / (1000 * 60 * 60));
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
     
+    if (diffMinutes < 1) return 'Now';
+    if (diffMinutes < 60) return `${diffMinutes}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays === 1) return 'Yesterday';
-    if (diffDays > 1) return `${diffDays}d ago`;
-    
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
   };
 
-  // Load messages for selected conversation
   const loadMessages = async (otherUser) => {
     try {
       const conversationMessages = await getMessages(user.id, otherUser.id);
       setMessages(conversationMessages);
       setSelectedUser(otherUser);
+      
+      // Scroll to bottom when messages load
+      setTimeout(() => {
+        if (flatListRef.current && conversationMessages.length > 0) {
+          flatListRef.current.scrollToEnd({ animated: false });
+        }
+      }, 100);
     } catch (error) {
       console.log('Error loading messages:', error);
+      Alert.alert('Error', 'Failed to load messages');
     }
   };
 
-  // Send a new message
   const handleSendMessage = async () => {
-    if (!newMessage.trim() || !selectedUser) {
-      return;
-    }
-
+    if (!newMessage.trim() || !selectedUser) return;
+    
     setLoading(true);
     try {
       await sendMessage(user.id, selectedUser.id, newMessage);
       setNewMessage('');
-      // Reload messages to show the new one
       await loadMessages(selectedUser);
-      // Refresh conversations to update last message
       await loadConversations();
+      
+      // Scroll to bottom after sending message
+      setTimeout(() => {
+        if (flatListRef.current) {
+          flatListRef.current.scrollToEnd({ animated: true });
+        }
+      }, 100);
     } catch (error) {
       Alert.alert('Error', 'Failed to send message');
     } finally {
@@ -101,26 +110,36 @@ const MessengerScreen = ({ route, navigation }) => {
     }
   };
 
-  // Refresh conversations
   const onRefresh = async () => {
     setRefreshing(true);
     await loadConversations();
+    if (selectedUser) {
+      await loadMessages(selectedUser);
+    }
     setRefreshing(false);
   };
+
+  // Filter conversations based on search query
+  const filteredConversations = conversations.filter(conversation =>
+    conversation.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    conversation.lastMessage.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   useEffect(() => {
     loadConversations();
   }, []);
 
-  // Render each conversation item
   const renderConversationItem = ({ item }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.conversationItem}
       onPress={() => loadMessages(item)}
     >
       <Image
-        source={{ uri: item.profile_picture || 'https://via.placeholder.com/50x50/007AFF/FFFFFF?text=U' }}
+        source={{
+          uri: item.profile_picture || 'https://via.placeholder.com/50x50/34C759/FFFFFF?text=U'
+        }}
         style={styles.conversationProfilePic}
+        defaultSource={{ uri: 'https://via.placeholder.com/50x50/34C759/FFFFFF?text=U' }}
       />
       <View style={styles.conversationInfo}>
         <Text style={styles.conversationName}>{item.name}</Text>
@@ -135,33 +154,43 @@ const MessengerScreen = ({ route, navigation }) => {
     </TouchableOpacity>
   );
 
-  // Render each message
   const renderMessageItem = ({ item }) => {
     const isMyMessage = item.sender_id === user.id;
-    
     return (
-      <View style={[
-        styles.messageContainer,
-        isMyMessage ? styles.myMessage : styles.theirMessage
-      ]}>
+      <View
+        style={[
+          styles.messageContainer,
+          isMyMessage ? styles.myMessage : styles.theirMessage
+        ]}
+      >
         {!isMyMessage && selectedUser && (
           <Image
-            source={{ uri: selectedUser.profile_picture || 'https://via.placeholder.com/35x35/007AFF/FFFFFF?text=U' }}
+            source={{
+              uri: selectedUser.profile_picture || 'https://via.placeholder.com/35x35/0A84FF/FFFFFF?text=U'
+            }}
             style={styles.messageProfilePic}
+            defaultSource={{ uri: 'https://via.placeholder.com/35x35/0A84FF/FFFFFF?text=U' }}
           />
         )}
-        <View style={[
-          styles.messageBubble,
-          isMyMessage ? styles.myMessageBubble : styles.theirMessageBubble
-        ]}>
-          <Text style={[
-            styles.messageText,
-            isMyMessage ? styles.myMessageText : styles.theirMessageText
-          ]}>
+        <View
+          style={[
+            styles.messageBubble,
+            isMyMessage ? styles.myMessageBubble : styles.theirMessageBubble
+          ]}
+        >
+          <Text
+            style={[
+              styles.messageText,
+              isMyMessage ? styles.myMessageText : styles.theirMessageText
+            ]}
+          >
             {item.content}
           </Text>
           <Text style={styles.messageTime}>
-            {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {new Date(item.created_at).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit'
+            })}
           </Text>
         </View>
       </View>
@@ -169,20 +198,22 @@ const MessengerScreen = ({ route, navigation }) => {
   };
 
   if (selectedUser) {
-    // Chat View
     return (
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
-        {/* Chat Header */}
         <View style={styles.chatHeader}>
-          <TouchableOpacity onPress={() => setSelectedUser(null)}>
-            <Text style={styles.backButton}>←</Text>
+          <TouchableOpacity onPress={() => setSelectedUser(null)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>←</Text>
           </TouchableOpacity>
           <Image
-            source={{ uri: selectedUser.profile_picture || 'https://via.placeholder.com/40x40/007AFF/FFFFFF?text=U' }}
+            source={{
+              uri: selectedUser.profile_picture || 'https://via.placeholder.com/40x40/34C759/FFFFFF?text=U'
+            }}
             style={styles.chatProfilePic}
+            defaultSource={{ uri: 'https://via.placeholder.com/40x40/34C759/FFFFFF?text=U' }}
           />
           <View style={styles.chatUserInfo}>
             <Text style={styles.chatUserName}>{selectedUser.name}</Text>
@@ -190,43 +221,52 @@ const MessengerScreen = ({ route, navigation }) => {
           </View>
         </View>
 
-        {/* Messages List */}
         <FlatList
+          ref={flatListRef}
           data={messages}
           renderItem={renderMessageItem}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={(item) => item.id.toString()}
           style={styles.messagesList}
           contentContainerStyle={styles.messagesContent}
+          onContentSizeChange={() => {
+            if (flatListRef.current && messages.length > 0) {
+              flatListRef.current.scrollToEnd({ animated: false });
+            }
+          }}
         />
 
-        {/* Message Input */}
         <View style={styles.inputContainer}>
           <TextInput
             style={styles.messageInput}
             placeholder="Type a message..."
+            placeholderTextColor="#999"
             value={newMessage}
             onChangeText={setNewMessage}
             multiline
             maxLength={500}
+            editable={!loading}
           />
-          <TouchableOpacity 
-            style={[styles.sendButton, (!newMessage.trim() || loading) && styles.sendButtonDisabled]} 
+          <TouchableOpacity
+            style={[
+              styles.sendButton,
+              (!newMessage.trim() || loading) && styles.sendButtonDisabled
+            ]}
             onPress={handleSendMessage}
             disabled={!newMessage.trim() || loading}
           >
-            <Text style={styles.sendButtonText}>Send</Text>
+            <Text style={styles.sendButtonText}>
+              {loading ? '...' : 'Send'}
+            </Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
     );
   }
 
-  // Conversations List View
   return (
     <View style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.profileButton}
           onPress={() => navigation.navigate('Profile', { user })}
         >
@@ -236,32 +276,36 @@ const MessengerScreen = ({ route, navigation }) => {
         <View style={styles.placeholder} />
       </View>
 
-      {/* Search Bar */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
           placeholder="Search messages..."
-          placeholderTextColor="#999"
+          placeholderTextColor="#888"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
         />
       </View>
 
-      {/* Conversations List */}
       <FlatList
-        data={conversations}
+        data={filteredConversations}
         renderItem={renderConversationItem}
-        keyExtractor={item => item.id.toString()}
+        keyExtractor={(item) => item.id.toString()}
         style={styles.conversationsList}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
+          <RefreshControl 
+            refreshing={refreshing} 
             onRefresh={onRefresh}
+            colors={['#34C759']}
+            tintColor="#34C759"
           />
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Text style={styles.emptyStateText}>No conversations yet</Text>
+            <Text style={styles.emptyStateText}>
+              {searchQuery ? 'No conversations found' : 'No conversations yet'}
+            </Text>
             <Text style={styles.emptyStateSubtext}>
-              Register more users to start chatting!
+              {searchQuery ? 'Try a different search term' : 'Register more users to start chatting!'}
             </Text>
           </View>
         }
@@ -271,233 +315,231 @@ const MessengerScreen = ({ route, navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: 'white',
+  container: { 
+    flex: 1, 
+    backgroundColor: '#121212' 
   },
-  // Header Styles
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 15,
+    paddingTop: Platform.OS === 'ios' ? 50 : 15,
+    backgroundColor: '#1E1E1E',
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#2C2C2E'
   },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#333',
+  headerTitle: { 
+    color: '#fff', 
+    fontSize: 22, 
+    fontWeight: 'bold' 
   },
   profileButton: {
-    padding: 8,
+    padding: 5
   },
-  profileButtonText: {
-    fontSize: 20,
+  profileButtonText: { 
+    fontSize: 22, 
+    color: '#34C759' 
   },
   placeholder: {
-    width: 40,
+    width: 30
   },
-  // Search Styles
   searchContainer: {
     padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    backgroundColor: '#1E1E1E',
+    borderBottomColor: '#2C2C2E',
+    borderBottomWidth: 1
   },
   searchInput: {
-    backgroundColor: '#f0f2f5',
+    backgroundColor: '#2C2C2E',
+    color: '#fff',
     padding: 12,
     borderRadius: 20,
-    fontSize: 16,
+    fontSize: 16
   },
-  // Conversations List Styles
   conversationsList: {
-    flex: 1,
+    flex: 1
   },
   conversationItem: {
     flexDirection: 'row',
     padding: 15,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-    alignItems: 'center',
+    borderBottomColor: '#2C2C2E',
+    alignItems: 'center'
   },
   conversationProfilePic: {
-    width: 60,
-    height: 60,
+    width: 55,
+    height: 55,
     borderRadius: 30,
-    marginRight: 15,
-    backgroundColor: '#ddd',
+    marginRight: 15
   },
   conversationInfo: {
-    flex: 1,
+    flex: 1
   },
-  conversationName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 4,
+  conversationName: { 
+    fontSize: 16, 
+    fontWeight: 'bold', 
+    color: '#fff' 
   },
-  lastMessage: {
-    fontSize: 14,
-    color: '#666',
+  lastMessage: { 
+    color: '#aaa', 
+    marginTop: 2,
+    fontSize: 14
   },
   conversationMeta: {
-    alignItems: 'flex-end',
+    alignItems: 'flex-end'
   },
-  lastMessageTime: {
-    fontSize: 12,
-    color: '#999',
-    marginBottom: 5,
+  lastMessageTime: { 
+    color: '#666', 
+    fontSize: 12 
   },
   unreadBadge: {
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#1877f2',
+    backgroundColor: '#34C759',
+    marginTop: 5
   },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 50,
-  },
-  emptyStateText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#666',
-    marginBottom: 10,
-  },
-  emptyStateSubtext: {
-    fontSize: 14,
-    color: '#999',
-    textAlign: 'center',
-  },
-  // Chat View Styles
   chatHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#1E1E1E',
     padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-    backgroundColor: 'white',
+    paddingTop: Platform.OS === 'ios' ? 50 : 15,
+    borderBottomColor: '#2C2C2E',
+    borderBottomWidth: 1
   },
   backButton: {
-    fontSize: 20,
-    marginRight: 15,
-    color: '#1877f2',
+    padding: 5,
+    marginRight: 10
+  },
+  backButtonText: { 
+    fontSize: 22, 
+    color: '#34C759' 
   },
   chatProfilePic: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    marginRight: 10,
-    backgroundColor: '#ddd',
+    marginRight: 10
   },
   chatUserInfo: {
-    flex: 1,
+    flex: 1
   },
-  chatUserName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
+  chatUserName: { 
+    color: '#fff', 
+    fontSize: 16, 
+    fontWeight: 'bold' 
   },
-  chatStatus: {
-    fontSize: 12,
-    color: '#00a400',
+  chatStatus: { 
+    color: '#34C759', 
+    fontSize: 12 
   },
-  messagesList: {
-    flex: 1,
-    backgroundColor: '#f0f2f5',
+  messagesList: { 
+    flex: 1, 
+    backgroundColor: '#121212' 
   },
   messagesContent: {
-    padding: 15,
+    padding: 15
   },
-  messageContainer: {
-    flexDirection: 'row',
-    marginBottom: 15,
-    alignItems: 'flex-end',
+  messageContainer: { 
+    flexDirection: 'row', 
+    marginBottom: 12,
+    alignItems: 'flex-end'
   },
   myMessage: {
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-end'
   },
   theirMessage: {
-    justifyContent: 'flex-start',
+    justifyContent: 'flex-start'
   },
   messageProfilePic: {
     width: 35,
     height: 35,
     borderRadius: 18,
-    marginRight: 8,
-    backgroundColor: '#ddd',
+    marginRight: 8
   },
   messageBubble: {
     maxWidth: '70%',
     padding: 12,
-    borderRadius: 18,
+    borderRadius: 18
   },
   myMessageBubble: {
-    backgroundColor: '#1877f2',
-    borderBottomRightRadius: 4,
+    backgroundColor: '#34C759',
+    borderBottomRightRadius: 4
   },
   theirMessageBubble: {
-    backgroundColor: 'white',
-    borderBottomLeftRadius: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    backgroundColor: '#2C2C2E',
+    borderBottomLeftRadius: 4
   },
-  messageText: {
+  messageText: { 
     fontSize: 16,
-    lineHeight: 20,
+    lineHeight: 20
   },
-  myMessageText: {
-    color: 'white',
+  myMessageText: { 
+    color: '#fff' 
   },
-  theirMessageText: {
-    color: '#333',
+  theirMessageText: { 
+    color: '#fff' 
   },
-  messageTime: {
-    fontSize: 11,
-    marginTop: 4,
-    opacity: 0.7,
+  messageTime: { 
+    fontSize: 10, 
+    color: 'rgba(255,255,255,0.7)', 
+    marginTop: 4, 
+    textAlign: 'right' 
   },
-  // Input Styles
   inputContainer: {
     flexDirection: 'row',
-    padding: 15,
-    backgroundColor: 'white',
+    backgroundColor: '#1E1E1E',
+    padding: 10,
+    borderTopColor: '#2C2C2E',
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    alignItems: 'flex-end',
+    alignItems: 'flex-end'
   },
   messageInput: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: '#ddd',
+    backgroundColor: '#2C2C2E',
+    color: '#fff',
     borderRadius: 20,
     paddingHorizontal: 15,
     paddingVertical: 10,
     marginRight: 10,
-    maxHeight: 100,
     fontSize: 16,
-    backgroundColor: '#f0f2f5',
+    maxHeight: 100
   },
   sendButton: {
-    backgroundColor: '#1877f2',
+    backgroundColor: '#34C759',
+    borderRadius: 20,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center'
   },
-  sendButtonDisabled: {
-    backgroundColor: '#ccc',
+  sendButtonDisabled: { 
+    backgroundColor: '#555' 
   },
-  sendButtonText: {
-    color: 'white',
+  sendButtonText: { 
+    color: '#fff', 
     fontWeight: 'bold',
-    fontSize: 16,
+    fontSize: 16
   },
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingTop: 100
+  },
+  emptyStateText: { 
+    color: '#ccc', 
+    fontSize: 18, 
+    fontWeight: 'bold',
+    marginBottom: 8
+  },
+  emptyStateSubtext: { 
+    color: '#666', 
+    fontSize: 14,
+    textAlign: 'center'
+  }
 });
 
 export default MessengerScreen;
