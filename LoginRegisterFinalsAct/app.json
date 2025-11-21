@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "LoginRegisterFinalsAct",
-    "slug": "LoginRegisterFinalsAct",
+    "name": "Ibale_R",
+    "slug": "LoginRegisterFinalAct",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -17,16 +17,22 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/adaptive-icon.jpg",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.robby0104.login"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-sqlite"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9e4f74dc-e1ea-4c49-9640-fba07c02b3ca"
+      }
+    }
   }
 }

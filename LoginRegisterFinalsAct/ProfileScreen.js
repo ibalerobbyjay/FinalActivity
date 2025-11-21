@@ -9,9 +9,14 @@ import {
   TextInput,
   Alert,
   FlatList,
+  Modal,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { getUserPosts, createPost, deletePost } from './db';
+
+// Import your actual photo - make sure to add this file to your project
+// Replace './assets/my-photo.jpg' with the actual path to your photo
+const myPhoto = require('./assets/adaptive-icon.jpg');
 
 const ProfileScreen = ({ route, navigation }) => {
   const { user } = route.params;
@@ -20,6 +25,24 @@ const ProfileScreen = ({ route, navigation }) => {
   const [newPostContent, setNewPostContent] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
   const [currentUser, setCurrentUser] = useState(user);
+  const [showInfoModal, setShowInfoModal] = useState(false);
+
+  // Your personal information
+  const developerInfo = {
+    fullName: "Ibale_R",
+    name: "Robby Jay Ibale",
+    submittedTo: "Jay Ian Camelotes",
+    bio: "Mobile App Developer passionate about creating amazing user experiences with React Native. Love coding, problem-solving, and building innovative solutions.",
+    address: "Humayhumay, Ubay, Bohol",
+    photo: myPhoto, // Using the imported local image
+  };
+
+  // Default images as base64 or local resources
+  const defaultImages = {
+    profilePicture: 'default_profile',
+    coverPhoto: 'default_cover',
+    developerPhoto: 'developer_photo',
+  };
 
   useEffect(() => {
     loadPosts();
@@ -119,17 +142,83 @@ const ProfileScreen = ({ route, navigation }) => {
     return date.toLocaleDateString();
   };
 
+  // Custom Image Component with fallback
+  const CustomImage = ({ source, style, type = 'profile' }) => {
+    if (source && typeof source === 'object' && source.uri) {
+      return <Image source={source} style={style} />;
+    }
+    
+    // Fallback to styled View with initial
+    return (
+      <View style={[style, styles.defaultImage]}>
+        <Text style={styles.defaultImageText}>
+          {type === 'developer' ? 'RJ' : 'User'}
+        </Text>
+      </View>
+    );
+  };
+
+  // Info Modal Component with actual photo
+  const InfoModal = () => (
+    <Modal
+      animationType="slide"
+      transparent={true}
+      visible={showInfoModal}
+      onRequestClose={() => setShowInfoModal(false)}
+    >
+      <View style={styles.modalContainer}>
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Developer Information</Text>
+          
+          {/* Developer Photo - Using actual image */}
+          <View style={styles.developerImageContainer}>
+            <Image source={developerInfo.photo} style={styles.developerImage} />
+          </View>
+          
+          {/* Author/Submitted by */}
+          <View style={styles.infoSection}>
+            <Text style={styles.infoLabel}>Author/Submitted by:</Text>
+            <Text style={styles.infoText}>{developerInfo.name}</Text>
+          </View>
+          
+          {/* Submitted To */}
+          <View style={styles.infoSection}>
+            <Text style={styles.infoLabel}>Submitted To:</Text>
+            <Text style={styles.infoText}>{developerInfo.submittedTo}</Text>
+          </View>
+          
+          {/* Short Bio */}
+          <View style={styles.infoSection}>
+            <Text style={styles.infoLabel}>Short Bio:</Text>
+            <Text style={styles.infoText}>{developerInfo.bio}</Text>
+          </View>
+          
+          {/* Address */}
+          <View style={styles.infoSection}>
+            <Text style={styles.infoLabel}>Address:</Text>
+            <Text style={styles.infoText}>{developerInfo.address}</Text>
+          </View>
+          
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={() => setShowInfoModal(false)}
+          >
+            <Text style={styles.closeButtonText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+
   const renderPostItem = ({ item }) => (
     <View style={styles.postCard}>
       <View style={styles.postHeader}>
         <View style={styles.postHeaderLeft}>
-          <Image
+          <CustomImage
             source={
               currentUser.profile_picture
                 ? { uri: currentUser.profile_picture }
-                : {
-                    uri: 'https://via.placeholder.com/120x120/34C759/FFFFFF?text=User',
-                  }
+                : defaultImages.profilePicture
             }
             style={styles.postProfilePic}
           />
@@ -144,7 +233,7 @@ const ProfileScreen = ({ route, navigation }) => {
           style={styles.deleteButton}
           onPress={() => handleDeletePost(item.id)}
         >
-          <Text style={styles.deleteButtonText}>⋯</Text>
+          <Text style={styles.deleteButtonText}>Delete</Text>
         </TouchableOpacity>
       </View>
 
@@ -180,27 +269,37 @@ const ProfileScreen = ({ route, navigation }) => {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Profile</Text>
-        <TouchableOpacity
-          style={styles.messengerButton}
-          onPress={() => navigation.navigate('Messenger', { user: currentUser })}
-        >
-          <Text style={styles.messengerIcon}>💬</Text>
-        </TouchableOpacity>
+        <View style={styles.headerButtons}>
+          {/* Information Button */}
+          <TouchableOpacity
+            style={styles.infoButton}
+            onPress={() => setShowInfoModal(true)}
+          >
+            <Text style={styles.infoButtonText}>About</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.messengerButton}
+            onPress={() => navigation.navigate('Messenger', { user: currentUser })}
+          >
+            <Text style={styles.messengerIcon}>Message</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView style={styles.scrollView}>
         {/* Cover */}
         <View style={styles.coverPhotoContainer}>
-          <Image
-            source={
-              currentUser.cover_photo
-                ? { uri: currentUser.cover_photo }
-                : {
-                    uri: 'https://via.placeholder.com/400x200/2C2C2E/666666?text=Cover+Photo',
-                  }
-            }
-            style={styles.coverPhoto}
-          />
+          <View style={styles.coverPhoto}>
+            <CustomImage 
+              source={
+                currentUser.cover_photo
+                  ? { uri: currentUser.cover_photo }
+                  : defaultImages.coverPhoto
+              }
+              style={styles.coverPhoto}
+              type="cover"
+            />
+          </View>
           <TouchableOpacity
             style={styles.editCoverButton}
             onPress={() =>
@@ -219,13 +318,11 @@ const ProfileScreen = ({ route, navigation }) => {
 
         {/* Profile Info */}
         <View style={styles.profileInfo}>
-          <Image
+          <CustomImage
             source={
               currentUser.profile_picture
                 ? { uri: currentUser.profile_picture }
-                : {
-                    uri: 'https://via.placeholder.com/120x120/34C759/FFFFFF?text=User',
-                  }
+                : defaultImages.profilePicture
             }
             style={styles.profilePicture}
           />
@@ -233,7 +330,7 @@ const ProfileScreen = ({ route, navigation }) => {
           <Text style={styles.userEmail}>{currentUser.email}</Text>
           {currentUser.bio && <Text style={styles.userBio}>{currentUser.bio}</Text>}
           {currentUser.location && (
-            <Text style={styles.userLocation}>📍 {currentUser.location}</Text>
+            <Text style={styles.userLocation}>... {currentUser.location}</Text>
           )}
 
           {/* Stats */}
@@ -295,7 +392,7 @@ const ProfileScreen = ({ route, navigation }) => {
                   style={styles.removeImageButton}
                   onPress={() => setSelectedImage(null)}
                 >
-                  <Text style={styles.removeImageText}>✕</Text>
+                  <Text style={styles.removeImageText}>...</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -304,7 +401,7 @@ const ProfileScreen = ({ route, navigation }) => {
               style={styles.addImageButton}
               onPress={pickImageForPost}
             >
-              <Text style={styles.addImageText}>📷 Add Image</Text>
+              <Text style={styles.addImageText}>Add Image</Text>
             </TouchableOpacity>
 
             <View style={styles.postActionsContainer}>
@@ -346,6 +443,9 @@ const ProfileScreen = ({ route, navigation }) => {
           )}
         </View>
       </ScrollView>
+
+      {/* Info Modal */}
+      <InfoModal />
     </View>
   );
 };
@@ -363,6 +463,24 @@ const styles = StyleSheet.create({
     borderBottomColor: '#2C2C2E',
   },
   headerTitle: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 15,
+  },
+  infoButton: {
+    backgroundColor: '#34C759',
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 20,
+    minWidth: 60,
+    alignItems: 'center',
+  },
+  infoButtonText: {
+    color: '#121212',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
   messengerButton: {
     padding: 5,
   },
@@ -377,7 +495,9 @@ const styles = StyleSheet.create({
   coverPhoto: { 
     width: '100%', 
     height: '100%',
-    backgroundColor: '#2C2C2E'
+    backgroundColor: '#2C2C2E',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   editCoverButton: {
     position: 'absolute',
@@ -408,7 +528,6 @@ const styles = StyleSheet.create({
     marginTop: -60,
     borderWidth: 4,
     borderColor: '#1E1E1E',
-    backgroundColor: '#2C2C2E',
   },
   userName: { 
     color: '#fff', 
@@ -596,7 +715,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
-  },
+   },
   postHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -610,7 +729,6 @@ const styles = StyleSheet.create({
     height: 40, 
     borderRadius: 20, 
     marginRight: 12,
-    backgroundColor: '#1E1E1E',
   },
   postUserName: { 
     color: '#fff', 
@@ -660,6 +778,81 @@ const styles = StyleSheet.create({
     color: '#34C759', 
     fontWeight: 'bold',
     fontSize: 14,
+  },
+  // Default Image Styles
+  defaultImage: {
+    backgroundColor: '#34C759',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  defaultImageText: {
+    color: '#121212',
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  // Modal Styles
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#1E1E1E',
+    borderRadius: 12,
+    padding: 20,
+    width: '90%',
+    maxWidth: 400,
+    borderWidth: 1,
+    borderColor: '#34C759',
+  },
+  modalTitle: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  developerImageContainer: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  developerImage: {
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    borderWidth: 3,
+    borderColor: '#34C759',
+  },
+  infoSection: {
+    marginBottom: 15,
+    backgroundColor: '#2C2C2E',
+    padding: 12,
+    borderRadius: 8,
+  },
+  infoLabel: {
+    color: '#34C759',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 5,
+  },
+  infoText: {
+    color: '#fff',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  closeButton: {
+    backgroundColor: '#34C759',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  closeButtonText: {
+    color: '#121212',
+    fontWeight: 'bold',
+    fontSize: 16,
   },
 });
 
